@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "miyako/mistral-rs",
+    "repository_id": "1109700733",
+    "owner_id": "1725068",
+    "workflow_ref": "miyako/mistral-rs/.github/workflows/windows-signing.yml@refs/heads/main",
+    "service_workflow_ref": "miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4",
+    "ref": "refs/heads/main",
+    "event": "workflow_dispatch",
+    "commit": "118753f8e71bbcccbfb848cd1097b27541fad29c",
+    "run_id": "49751609506",
+    "run_attempt": "1",
+    "artifact_id": "16975644767",
+    "artifact_sha256": "e10fc28eec6a61eb5d75638dc2cfa3b2829d380344f9be6d5a2b386dfbd6a341",
+    "policy_ref": "miyako/4d-windows-signing@refs/heads/main",
+    "policy_sha": "04844fd43bea94c68ab62630c9a97e854b140da2"
+  },
+  "files": [
+    {
+      "path": "mistralrs-server.exe",
+      "original_sha256": "2f15e43452c1f586cf83c49cb13bfe44737939e7fab188970d8b655bcd056a78",
+      "signed_sha256": "641aa85ccdb556f29a12b35a0d06f5a826ac3121af4db3f79a9cb81e29b16908",
+      "signature": {
+        "path": "mistralrs-server.exe",
+        "valid": true,
+        "subject": "CN=\u682a\u5f0f\u4f1a\u793e\u30d5\u30a9\u30fc\u30c7\u30a3\u30fc\u30fb\u30b8\u30e3\u30d1\u30f3, O=\u682a\u5f0f\u4f1a\u793e\u30d5\u30a9\u30fc\u30c7\u30a3\u30fc\u30fb\u30b8\u30e3\u30d1\u30f3, L=\u6e0b\u8c37\u533a, S=Tokyo-to, C=JP",
+        "profile_eku": "1.3.6.1.4.1.311.97.463203905.194164305.189419576.777365369",
+        "signer_thumbprint": "87A4468E9C564453AE0B2AC14E37C4844F54196E",
+        "signer_root_sha256": "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270",
+        "timestamped": true,
+        "timestamp_subject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7A00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        "timestamp_root_sha256": "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270"
+      }
+    }
+  ]
+}
