@@ -87,7 +87,7 @@ jobs:
         id: codesign
         uses: miyako/4D/.github/actions/deployment-codesign-product@v1
         with: 
-          sign: ${{ secrets.CODESIGN_APPLE_ID }} 
+          sign: 'Developer ID Application: keisuke miyako (Y69CWUC25B)' 
           apple_id: ${{ secrets.NOTARYTOOL_APPLE_ID }}         
           team_id: ${{ secrets.NOTARYTOOL_TEAM_ID }}   
           password: ${{ secrets.NOTARYTOOL_PASSWORD }}
@@ -167,7 +167,7 @@ jobs:
         id: codesign
         uses: miyako/4D/.github/actions/deployment-codesign-product@v1
         with: 
-          sign: ${{ secrets.CODESIGN_APPLE_ID }} 
+          sign: 'Developer ID Application: keisuke miyako (Y69CWUC25B)' 
           apple_id: ${{ secrets.NOTARYTOOL_APPLE_ID }}         
           team_id: ${{ secrets.NOTARYTOOL_TEAM_ID }}   
           password: ${{ secrets.NOTARYTOOL_PASSWORD }}
