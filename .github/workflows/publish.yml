@@ -118,6 +118,14 @@ jobs:
     runs-on: [self-hosted, macos]
     steps:
 
+      - name: recover stale disk image mounts
+        run: |
+          set -euo pipefail
+          df -h /
+          if [ -d "/Volumes/mistral-rs" ]; then
+            hdiutil detach -force "/Volumes/mistral-rs"
+          fi
+
       - name: configure
         id: configure
         uses: miyako/4D/.github/actions/bash/configure@v1
@@ -191,3 +199,11 @@ jobs:
           release_name: ${{ steps.version.outputs.version }}  
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}    
+
+      - name: detach disk image mounts
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          if [ -d "/Volumes/mistral-rs" ]; then
+            hdiutil detach -force "/Volumes/mistral-rs"
+          fi
