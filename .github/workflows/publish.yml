@@ -38,6 +38,35 @@ jobs:
     runs-on: [macos-latest]
     steps:
 
+      - name: Reclaim disk space
+        if: ${{ runner.environment == 'github-hosted' }}
+        run: |
+          set -euo pipefail
+          df -h /System/Volumes/Data
+          keep=$(xcode-select -p)
+          keep=$(realpath "${keep%/Contents/Developer}")
+          for app in /Applications/Xcode*.app; do
+            if [ ! -e "${app}" ] || [ -L "${app}" ]; then
+              continue
+            fi
+            if [ "$(realpath "${app}")" != "${keep}" ]; then
+              echo "Removing unused Xcode: ${app}"
+              sudo rm -rf "${app}"
+            fi
+          done
+          for app in /Applications/Xcode*.app; do
+            if [ -L "${app}" ] && [ ! -e "${app}" ]; then
+              sudo rm -f "${app}"
+            fi
+          done
+          sudo rm -rf /Library/Developer/CoreSimulator/Images \
+            /Library/Developer/CoreSimulator/Volumes \
+            /Library/Developer/CoreSimulator/Caches \
+            "${HOME}/Library/Developer/CoreSimulator" \
+            "${HOME}/Library/Developer/Xcode/DerivedData" \
+            "${HOME}/Library/Developer/Xcode/Archives" || true
+          df -h /System/Volumes/Data
+
       - name: configure
         id: configure
         uses: miyako/4D/.github/actions/bash/configure@v1
