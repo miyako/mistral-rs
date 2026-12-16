@@ -1,0 +1,137 @@
+name: Windows signing (committed binaries)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: windows-signing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Stage exact policy PE files
+        run: |
+          set -euo pipefail
+          mkdir -p unsigned
+          cp -- "mistral-rs/Resources/bin/Windows/mistralrs-server.exe" "unsigned/mistralrs-server.exe"
+      - name: Upload unsigned PE files
+        id: unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: unsigned
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  sign:
+    needs: stage
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.stage.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.stage.outputs.artifact-digest }}
+
+  apply:
+    needs: [stage, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGN_MAP: '[{"member": "mistral-rs.4dbase/Resources/bin/Windows/mistralrs-server.exe", "rel": "mistralrs-server.exe", "basename": "mistralrs-server.exe", "source": "mistral-rs/Resources/bin/Windows/mistralrs-server.exe"}]'
+      UNSIGNED_ARTIFACT_ID: ${{ needs.stage.outputs.artifact-id }}
+      UNSIGNED_ARTIFACT_DIGEST: ${{ needs.stage.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.sign.outputs.signed-artifact-id }}
+          path: ${{ runner.temp }}/signed-artifact
+          merge-multiple: true
+      - name: Verify evidence and write signed binaries
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "signed-artifact"
+          evidence = json.loads((root / "evidence.json").read_text(encoding="utf-8"))
+          source = evidence.get("source") or {}
+          want = {
+              "repository": "miyako/mistral-rs",
+              "repository_id": "1109700733",
+              "owner_id": "1725068",
+              "ref": "refs/heads/main",
+              "event": "workflow_dispatch",
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "artifact_id": os.environ["UNSIGNED_ARTIFACT_ID"],
+          }
+          bad = [k for k, v in want.items() if str(source.get(k)) != v]
+          digest = os.environ["UNSIGNED_ARTIFACT_DIGEST"].removeprefix("sha256:")
+          if bad or str(source.get("artifact_sha256", "")).removeprefix("sha256:") != digest:
+              raise SystemExit(f"signing evidence does not match this run: {bad or ['artifact_sha256']}")
+          files = {item.get("path"): item for item in evidence.get("files", [])}
+          mappings = json.loads(os.environ["SIGN_MAP"])
+          expected = {item["basename"] for item in mappings}
+          if set(files) != expected:
+              raise SystemExit(f"evidence files mismatch: {sorted(files)}")
+          for item in mappings:
+              policy = item["basename"]
+              record = files[policy]
+              sig = record.get("signature") or {}
+              if (sig.get("valid") is not True or sig.get("timestamped") is not True
+                      or record.get("original_sha256") == record.get("signed_sha256")):
+                  raise SystemExit(f"{policy} signature evidence is incomplete")
+              signed = root / "signed" / policy
+              original = root / "original" / policy
+              if not signed.is_file() or not original.is_file():
+                  raise SystemExit(f"missing signed payload for {policy}")
+              if hashlib.sha256(signed.read_bytes()).hexdigest() != record["signed_sha256"]:
+                  raise SystemExit(f"{policy} signed hash mismatch")
+              if hashlib.sha256(original.read_bytes()).hexdigest() != record["original_sha256"]:
+                  raise SystemExit(f"{policy} original hash mismatch")
+              target = Path(item["source"])
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(signed, target)
+              per_file = dict(evidence)
+              per_file["files"] = [record]
+              Path(str(target) + ".signing-evidence.json").write_text(
+                  json.dumps(per_file, indent=2) + "\n", encoding="utf-8")
+          print("Wrote signed binaries and evidence:", ", ".join(sorted(expected)))
+          PY
+      - name: Open signed-binary pull request
+        env:
+          BRANCH: signed-windows-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${{ env.BRANCH }}"
+          git add -- "mistral-rs/Resources/bin/Windows/mistralrs-server.exe" "mistral-rs/Resources/bin/Windows/mistralrs-server.exe.signing-evidence.json"
+          git diff --cached --quiet && { echo "No signed binary changes."; exit 0; }
+          git commit -m "Sign committed Windows binaries"
+          git push origin "HEAD:${{ env.BRANCH }}"
+          gh pr create --repo "miyako/mistral-rs" --head "${{ env.BRANCH }}" \
+            --title "Sign committed Windows binaries" \
+            --body "Signs the committed Windows PE files through miyako/4d-windows-signing and records per-file Authenticode evidence. Merge before the next publish so mistral-rs.zip ships signed binaries."
