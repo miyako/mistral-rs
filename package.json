@@ -6,7 +6,7 @@
   ],
   "license": "MIT",
   "repository": "https://github.com/miyako/mistral-rs",
-  "version": "21.1.1",
+  "version": "21.1.2",
   "tool": {
     "platform": "macos",
     "branch": "20.x",
